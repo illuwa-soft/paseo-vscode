@@ -8,9 +8,9 @@ code-server listens on a Unix socket that only your user can open. A small proxy
 
 The iframe is loaded by the Paseo app, not by the daemon. When the app runs on another machine (a remote daemon, a server reached through the Paseo relay), `127.0.0.1` is that other machine and nothing listens there.
 
-Before it shows the iframe, the VS Code tab asks the proxy for `/<secret>/__paseo/ping`. When the app cannot reach it and the URL is a loopback address, the desktop app opens VS Code in a Paseo browser tab instead: those tabs send a remote host's traffic, WebSockets included, through the host connection, so `127.0.0.1` is the daemon host there. The VS Code tab stays open beside it and keeps VS Code running. "Open with VS Code" from Paseo still opens the file in that window.
+Before it shows the iframe, the VS Code tab asks the proxy for `/<secret>/__paseo/ping`, when the URL is a loopback address. When the app cannot reach it, the Paseo desktop app 0.18 or later opens VS Code in a Paseo browser tab instead: those tabs send a remote host's traffic, WebSockets included, through the host connection, so `127.0.0.1` is the daemon host there. The VS Code tab stays open beside it and keeps VS Code running. "Open with VS Code" from Paseo still opens the file in that window.
 
-The web app has no browser tabs; there the tab says so, and the reverse proxy below is the way.
+The web app, and the desktop app before 0.18, have no browser tabs; there the tab says so, and the reverse proxy below is the way.
 
 ## Settings
 

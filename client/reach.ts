@@ -8,6 +8,11 @@
  */
 
 const TIMEOUT_MS = 4_000;
+/** Pings in a row that fail before the proxy counts as unreachable, `RETRY_MS` apart. */
+const ATTEMPTS = 3;
+const RETRY_MS = 1_000;
+/** Once the proxy counts as unreachable, it is asked again this often. */
+const RECHECK_MS = 5_000;
 
 /** The proxy's ping URL for a VS Code window URL (http://host:port/<secret>/?folder=...). */
 export function pingUrl(url: string): string {
@@ -26,21 +31,41 @@ export function isLoopbackUrl(url: string): boolean {
   }
 }
 
-const checks = new Map<string, Promise<boolean>>();
+/** What `watchReach` reports: this Paseo window reaches the proxy, or does not. */
+export type ReachResult = "ok" | "unreachable";
 
-/** Asks the proxy behind `url` for its ping; one check per proxy, shared by the tabs. */
-export function reachable(url: string): Promise<boolean> {
-  const ping = pingUrl(url);
-  let check = checks.get(ping);
-  if (!check) {
-    check = probe(ping);
-    checks.set(ping, check);
-    // A failed check is retried the next time (the proxy may still be coming up).
-    void check.then((ok) => {
-      if (!ok) checks.delete(ping);
+/**
+ * Watches whether this Paseo window reaches the proxy behind `url`, until the returned
+ * function is called.
+ *
+ * One failed ping says little: the proxy may still be coming up, or the browser may be
+ * waiting for its local network permission. "unreachable" is reported after `ATTEMPTS` pings
+ * in a row failed. The proxy is then asked again from time to time, and "ok" is reported
+ * as soon as one answers.
+ */
+export function watchReach(url: string, onResult: (result: ReachResult) => void): () => void {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let reported = false;
+  const ask = (failed: number) => {
+    void probe(pingUrl(url)).then((ok) => {
+      if (stopped) return;
+      if (ok) return onResult("ok");
+      if (failed + 1 < ATTEMPTS) timer = setTimeout(() => ask(failed + 1), RETRY_MS);
+      else {
+        if (!reported) {
+          reported = true;
+          onResult("unreachable");
+        }
+        timer = setTimeout(() => ask(ATTEMPTS - 1), RECHECK_MS);
+      }
     });
-  }
-  return check;
+  };
+  ask(0);
+  return () => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+  };
 }
 
 async function probe(ping: string): Promise<boolean> {
